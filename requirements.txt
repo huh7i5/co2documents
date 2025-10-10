@@ -1,0 +1,30 @@
+# LLM服务
+vllm>=0.6.0
+transformers>=4.40.0
+
+# LangChain
+langchain>=0.1.0
+langchain-community>=0.0.20
+
+# Web框架
+fastapi>=0.104.0
+uvicorn>=0.24.0
+python-multipart>=0.0.6
+
+# 文档处理
+pymupdf>=1.23.0
+pypdf>=3.17.0
+
+# 数据处理
+pandas>=2.0.0
+openpyxl>=3.1.0
+
+# 数据库
+sqlalchemy>=2.0.0
+
+# 工具
+python-dotenv>=1.0.0
+tqdm>=4.66.0
+loguru>=0.7.0
+pydantic>=2.0.0
+pydantic-settings>=2.0.0

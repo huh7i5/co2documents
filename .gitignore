@@ -1,0 +1,12 @@
+__pycache__/
+*.pyc
+*.db
+*.log
+.env
+papers/
+output/
+logs/
+models/
+.cache/
+*.tmp
+.DS_Store
