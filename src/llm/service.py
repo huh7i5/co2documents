@@ -36,9 +36,10 @@ class LLMService:
             self._llm = LLM(
                 model=settings.model_path,
                 tensor_parallel_size=1,
-                gpu_memory_utilization=0.9,
-                max_model_len=8192,
+                gpu_memory_utilization=0.90,  # 0.90既能充分利用显存又能稳定运行
+                max_model_len=6144,  # 6144平衡性能和显存,适合处理长文本
                 trust_remote_code=True,
+                enforce_eager=True,  # 保留eager模式节省显存
             )
 
             logger.info("模型加载成功")
@@ -153,7 +154,7 @@ class LLMService:
 
     def extract_json_from_response(self, response: str) -> Optional[Dict]:
         """
-        从响应中提取JSON
+        从响应中提取JSON并清洗无效字段
 
         Args:
             response: LLM响应文本
@@ -163,7 +164,8 @@ class LLMService:
         """
         try:
             # 尝试直接解析
-            return json.loads(response)
+            data = json.loads(response)
+            return self._clean_json_data(data)
         except json.JSONDecodeError:
             # 尝试提取JSON块
             try:
@@ -182,11 +184,37 @@ class LLMService:
                         json_str = json_str[:json_str.find(marker) + 1]
                         break
 
-                return json.loads(json_str)
+                data = json.loads(json_str)
+                return self._clean_json_data(data)
 
             except Exception as e:
                 logger.error(f"JSON提取失败: {e}")
                 return None
+
+    def _clean_json_data(self, data: Dict) -> Dict:
+        """
+        清洗JSON数据，移除无效字段
+
+        Args:
+            data: 原始JSON数据
+
+        Returns:
+            清洗后的JSON数据
+        """
+        if "technologies" not in data:
+            return data
+
+        cleaned_technologies = []
+        for tech in data["technologies"]:
+            # 移除包含"====="的键（这些是注释分隔符）
+            cleaned_tech = {
+                k: v for k, v in tech.items()
+                if not ("====" in k or k.startswith("_"))
+            }
+            cleaned_technologies.append(cleaned_tech)
+
+        data["technologies"] = cleaned_technologies
+        return data
 
 
 # 全局LLM服务实例

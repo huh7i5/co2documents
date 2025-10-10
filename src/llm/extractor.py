@@ -113,7 +113,10 @@ class TechnologyExtractor:
                 # 添加元数据和源文件信息
                 for tech in technologies:
                     tech["source_file"] = metadata["filename"]
-                    tech["raw_extraction"] = result
+                    # 不保存raw_extraction避免循环引用，改为保存为JSON字符串
+                    # tech["raw_extraction"] = result  # 会导致循环引用
+                    # 改为只保存技术名称列表作为简化的raw_extraction
+                    tech["raw_extraction"] = None  # 暂时不保存原始数据
 
                 return technologies
             else:
