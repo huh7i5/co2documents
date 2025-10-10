@@ -9,7 +9,7 @@ from typing import List, Dict, Optional
 from loguru import logger
 
 from .service import get_llm_service
-from .prompts import format_extraction_prompt, get_system_prompt
+from .prompts_v2 import format_extraction_prompt, get_system_prompt
 from ..loaders.pdf_loader import CO2PDFLoader
 from ..loaders.text_splitter import CO2TextSplitter
 
@@ -26,14 +26,14 @@ class TechnologyExtractor:
     def extract_from_pdf(
         self,
         pdf_path: str,
-        simple: bool = False
+        comprehensive: bool = True
     ) -> List[Dict]:
         """
         从PDF文件提取技术信息
 
         Args:
             pdf_path: PDF文件路径
-            simple: 是否使用简化模式
+            comprehensive: 是否使用综合评估模式（默认True）
 
         Returns:
             提取的技术信息列表
@@ -55,7 +55,7 @@ class TechnologyExtractor:
                 technologies = self._extract_from_text(
                     pdf_text,
                     pdf_metadata,
-                    simple
+                    comprehensive
                 )
             else:
                 # 处理多个块并合并结果
@@ -63,7 +63,7 @@ class TechnologyExtractor:
                 technologies = self._extract_from_chunks(
                     chunks,
                     pdf_metadata,
-                    simple
+                    comprehensive
                 )
 
             logger.info(f"提取完成: 共找到{len(technologies)}个技术")
@@ -77,7 +77,7 @@ class TechnologyExtractor:
         self,
         text: str,
         metadata: Dict,
-        simple: bool = False
+        comprehensive: bool = True
     ) -> List[Dict]:
         """
         从单个文本块提取技术信息
@@ -85,15 +85,15 @@ class TechnologyExtractor:
         Args:
             text: 文本内容
             metadata: 元数据
-            simple: 是否使用简化模式
+            comprehensive: 是否使用综合评估模式
 
         Returns:
             技术信息列表
         """
         try:
             # 构建Prompt
-            user_prompt = format_extraction_prompt(text, simple)
-            system_prompt = get_system_prompt()
+            user_prompt = format_extraction_prompt(text, comprehensive)
+            system_prompt = get_system_prompt(comprehensive)
 
             messages = [
                 {"role": "system", "content": system_prompt},
@@ -128,7 +128,7 @@ class TechnologyExtractor:
         self,
         chunks: List[str],
         metadata: Dict,
-        simple: bool = False
+        comprehensive: bool = True
     ) -> List[Dict]:
         """
         从多个文本块提取并合并技术信息
@@ -136,7 +136,7 @@ class TechnologyExtractor:
         Args:
             chunks: 文本块列表
             metadata: 元数据
-            simple: 是否使用简化模式
+            comprehensive: 是否使用综合评估模式
 
         Returns:
             合并后的技术信息列表
@@ -146,7 +146,7 @@ class TechnologyExtractor:
         for i, chunk in enumerate(chunks):
             logger.info(f"处理块 {i+1}/{len(chunks)}")
 
-            technologies = self._extract_from_text(chunk, metadata, simple)
+            technologies = self._extract_from_text(chunk, metadata, comprehensive)
             all_technologies.extend(technologies)
 
         # 合并重复的技术（根据技术名称）
