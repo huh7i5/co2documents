@@ -1,12 +1,61 @@
+# Python
 __pycache__/
 *.pyc
+*.pyo
+*.pyd
+.Python
+*.so
+*.egg
+*.egg-info/
+dist/
+build/
+venv/
+env/
+
+# Database
 *.db
+*.db-journal
+*.sqlite
+*.sqlite3
+
+# Logs
 *.log
+logs/
+
+# Environment
 .env
+.env.local
+.env.*.local
+
+# IDE
+.vscode/
+.idea/
+*.swp
+*.swo
+*~
+.DS_Store
+
+# Project specific
 papers/
 output/
-logs/
 models/
 .cache/
 *.tmp
-.DS_Store
+*.backup*
+
+# Node.js / Frontend
+node_modules/
+dist/
+.vite/
+*.local
+
+# npm
+package-lock.json
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+
+# Temporary files
+/tmp/
+*.pid

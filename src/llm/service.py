@@ -154,7 +154,7 @@ class LLMService:
 
     def extract_json_from_response(self, response: str) -> Optional[Dict]:
         """
-        从响应中提取JSON并清洗无效字段
+        从响应中提取JSON并清洗无效字段（增强版）
 
         Args:
             response: LLM响应文本
@@ -162,34 +162,27 @@ class LLMService:
         Returns:
             解析后的JSON对象，失败返回None
         """
+        # 导入JSON修复工具
+        from .json_fixer import JSONFixer
+
         try:
-            # 尝试直接解析
-            data = json.loads(response)
-            return self._clean_json_data(data)
-        except json.JSONDecodeError:
-            # 尝试提取JSON块
-            try:
-                # 查找JSON标记
-                start_markers = ["{", "```json\n{", "```\n{"]
-                end_markers = ["}", "}\n```"]
+            # 使用增强的JSON提取和修复
+            data = JSONFixer.extract_and_fix(response)
 
-                json_str = response
-                for marker in start_markers:
-                    if marker in response:
-                        json_str = response[response.find(marker):]
-                        break
-
-                for marker in end_markers:
-                    if marker in json_str:
-                        json_str = json_str[:json_str.find(marker) + 1]
-                        break
-
-                data = json.loads(json_str)
-                return self._clean_json_data(data)
-
-            except Exception as e:
-                logger.error(f"JSON提取失败: {e}")
+            if data:
+                # 验证JSON结构
+                if JSONFixer.validate_technology_json(data):
+                    return self._clean_json_data(data)
+                else:
+                    logger.warning("JSON结构验证失败")
+                    return None
+            else:
+                logger.error("JSON提取失败")
                 return None
+
+        except Exception as e:
+            logger.error(f"JSON提取异常: {e}")
+            return None
 
     def _clean_json_data(self, data: Dict) -> Dict:
         """
