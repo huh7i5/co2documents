@@ -253,12 +253,17 @@ VITE v6.3.6  ready in 475 ms
 git clone https://github.com/huh7i5/co2documents.git
 cd co2documents
 
-# 安装Python依赖
+# 安装Python依赖（推荐使用镜像源）
 pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 
 # 安装前端依赖
 npm install
 ```
+
+**常见安装问题**:
+- ❌ **vLLM安装失败**: 确认Python >= 3.10，使用 `pip install --upgrade pip` 后重试
+- ❌ **PyMuPDF导入失败**: 导入名是 `fitz` 不是 `pymupdf`
+- ❌ **npm安装慢**: 使用淘宝镜像 `npm install --registry=https://registry.npmmirror.com`
 
 ## 📊 可视化模块
 
@@ -315,17 +320,36 @@ npm install
 ## 🔧 技术栈
 
 ### 后端
-- **LLM**: Qwen2.5-7B (vLLM部署)
-- **框架**: FastAPI
-- **数据库**: SQLite
-- **文档处理**: PyMuPDF
+- **LLM**: Qwen2.5-7B (vLLM 0.11.0)
+- **框架**: FastAPI 0.118 + Uvicorn 0.37
+- **数据库**: SQLite + SQLAlchemy 2.0
+- **文档处理**: PyMuPDF 1.26 + PyPDF 6.1
+- **LLM工具**: LangChain 0.3 系列
+- **日志**: Loguru 0.7
+- **数据验证**: Pydantic 2.12
 
 ### 前端
-- **框架**: Vue 3 + Vite
-- **UI库**: Element Plus
+- **框架**: Vue 3.5 + Vite 6.3
+- **UI库**: Element Plus 2.11
 - **图表**: ECharts 6.0
-- **路由**: Vue Router 4
-- **HTTP**: Axios
+- **路由**: Vue Router 4.5
+- **HTTP**: Axios 1.12
+
+### Python依赖 (18个核心包)
+- 🤖 **LLM**: vllm 0.11, transformers 4.57
+- 🔗 **LangChain**: langchain 0.3, langchain-community, langchain-text-splitters
+- 🌐 **Web**: fastapi 0.118, uvicorn 0.37, python-multipart
+- 📄 **文档**: pymupdf 1.26, pypdf 6.1
+- 📊 **数据**: pandas 2.0, openpyxl 3.1, sqlalchemy 2.0
+- 🔧 **工具**: loguru 0.7, tqdm 4.66, python-dotenv 1.0
+- ✅ **验证**: pydantic 2.12, pydantic-settings 2.0
+
+### 系统要求
+- ⚙️ **Python**: 3.10+
+- ⚙️ **Node.js**: 16+
+- 💾 **内存**: 16GB+ RAM
+- 💽 **硬盘**: 10GB+ 可用空间
+- 🎮 **GPU**: 8GB+ 显存（可选，用于模型推理）
 
 ## 📁 项目结构
 

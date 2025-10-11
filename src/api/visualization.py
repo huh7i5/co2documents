@@ -4,8 +4,7 @@ CO2技术可视化系统 - 后端API
 """
 from fastapi import FastAPI, HTTPException, Query
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.staticfiles import StaticFiles
-from fastapi.responses import HTMLResponse, FileResponse
+from fastapi.responses import FileResponse
 from typing import List, Optional, Dict, Any
 import sqlite3
 import json
@@ -83,11 +82,19 @@ def get_db():
 
 @app.get("/")
 async def read_root():
-    """返回前端HTML页面"""
-    html_file = Path("src/web/templates/visualization.html")
-    if html_file.exists():
-        return FileResponse(html_file, media_type="text/html")
-    return HTMLResponse(content="<h1>CO2技术可视化系统</h1><p>请先创建前端页面</p>")
+    """API根路径 - 重定向到文档"""
+    return {
+        "message": "CO2技术可视化系统 API",
+        "version": "3.0",
+        "frontend": "http://localhost:3000",
+        "docs": "/docs",
+        "endpoints": {
+            "technologies": "/api/technologies",
+            "statistics": "/api/statistics",
+            "categories": "/api/categories",
+            "traceability": "/api/traceability/{id}/field/{field}"
+        }
+    }
 
 @app.get("/api/technologies", response_model=List[Technology])
 async def get_technologies(
@@ -328,9 +335,6 @@ async def get_paper(filename: str):
         media_type="application/pdf",
         filename=filename
     )
-
-# 静态文件服务（CSS, JS等）
-app.mount("/static", StaticFiles(directory="src/web/static", html=True), name="static")
 
 if __name__ == "__main__":
     import uvicorn
