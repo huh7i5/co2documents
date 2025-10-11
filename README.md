@@ -14,6 +14,57 @@
 **当前版本**: V3.0 (可视化增强版)
 **部署环境**: AutoDL vGPU 32GB
 
+---
+
+## 🚀 快速参考卡
+
+### **三步使用流程**
+
+```
+┌────────────────────────────────────────────────────────────┐
+│  步骤1: 提取数据                                           │
+│  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │
+│  📋 python scripts/process_all.py                         │
+│  📝 从 papers/*.pdf 提取技术信息到数据库                   │
+│  ⏱️  约10-30分钟（取决于PDF数量）                          │
+└────────────────────────────────────────────────────────────┘
+                           ▼
+┌────────────────────────────────────────────────────────────┐
+│  步骤2: 清洗数据                                           │
+│  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │
+│  🧹 python scripts/clean_data.py                          │
+│  📊 去重、标准化、合并（233条 → 120条）                    │
+│  ⏱️  约1-2分钟                                             │
+└────────────────────────────────────────────────────────────┘
+                           ▼
+┌────────────────────────────────────────────────────────────┐
+│  步骤3: 可视化展示                                         │
+│  ━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━  │
+│  🔧 python src/api/visualization.py  (后端:8088)          │
+│  🎨 npm run dev                       (前端:3000)          │
+│  🌐 打开 http://localhost:3000                             │
+└────────────────────────────────────────────────────────────┘
+```
+
+### **一键启动**（已有数据时）
+
+```bash
+./start.sh  # 自动启动后端+前端
+```
+
+### **核心文件位置**
+
+| 文件/目录 | 说明 |
+|----------|------|
+| `papers/*.pdf` | 📄 PDF文献（输入） |
+| `co2_technologies.db` | 💾 数据库（核心） |
+| `output/*.json` | 📊 清洗报告 |
+| `logs/*.log` | 📝 运行日志 |
+| `frontend/src/views/` | 🎨 前端页面 |
+| `src/api/visualization.py` | 🔧 后端API |
+
+---
+
 ## ✨ 核心特性
 
 ### 1. 智能信息提取 🤖
@@ -40,9 +91,162 @@
 - 支持查看PDF原文
 - 溯源弹窗详细展示数据来源
 
-## 🚀 快速开始
+## 🚀 完整工作流程
 
-### 环境准备
+### **系统架构说明** 🏗️
+
+本系统采用**三层架构**：
+
+```
+┌─────────────────────────────────────────────────────────────┐
+│  前端层 (Vue3)                                              │
+│  ├─ 可视化界面 (Element Plus + ECharts)                    │
+│  └─ http://localhost:3000                                   │
+└──────────────────────┬──────────────────────────────────────┘
+                       │ HTTP/REST API
+┌──────────────────────▼──────────────────────────────────────┐
+│  后端层 (FastAPI)                                           │
+│  ├─ RESTful API 服务                                        │
+│  ├─ 字段级溯源接口                                          │
+│  └─ http://localhost:8088/api                               │
+└──────────────────────┬──────────────────────────────────────┘
+                       │ SQLite
+┌──────────────────────▼──────────────────────────────────────┐
+│  数据层 (SQLite + Files)                                    │
+│  ├─ co2_technologies.db (清洗后数据)                        │
+│  ├─ papers/*.pdf (原始PDF文献)                              │
+│  └─ output/*.json (清洗报告)                                │
+└─────────────────────────────────────────────────────────────┘
+```
+
+### **完整使用流程** 📋
+
+#### **阶段一：数据提取** 🤖
+
+使用大语言模型从 PDF 文献中提取技术信息
+
+```bash
+# 1. 将PDF文件放入papers/目录
+cp your_papers.pdf papers/
+
+# 2. 运行提取脚本
+python scripts/process_all.py
+```
+
+**处理过程**：
+- 📄 扫描 `papers/` 目录下的所有 PDF 文件
+- 🤖 使用 Qwen2.5-7B 模型提取技术信息
+- 💾 将数据保存到 `co2_technologies.db` 数据库
+- 📝 生成日志文件 `logs/process_all.log`
+
+**输出示例**：
+```
+处理完成！
+总文件数: 16
+成功: 16
+失败: 0
+提取技术总数: 233
+```
+
+---
+
+#### **阶段二：数据清洗** 🧹
+
+对提取的原始数据进行去重、标准化和合并
+
+```bash
+python scripts/clean_data.py
+```
+
+**清洗内容**：
+- 🗑️ **去除重复**：删除完全相同的记录
+- 📊 **标准化分类**：统一技术分类名称（如"电催化转化法" → "电催化还原"）
+- 🔗 **合并记录**：合并同名技术的不同字段
+- 📄 **生成报告**：输出清洗报告到 `output/data_cleaning_report_*.json`
+
+**清洗效果**：
+```
+原始: 233 条 → 清洗后: 120 条
+删除重复: 76 条
+合并记录: 37 条
+保留率: 51.5%
+```
+
+---
+
+#### **阶段三：启动可视化系统** 🎨
+
+需要同时启动**后端API服务**和**前端界面**
+
+##### **步骤1：启动后端API服务**
+
+后端 API 负责连接数据库并提供 RESTful 接口
+
+```bash
+# 启动FastAPI后端服务（默认端口8088）
+python src/api/visualization.py
+
+# 或指定端口
+PORT=8088 python src/api/visualization.py
+```
+
+**服务启动后**：
+```
+INFO:     Uvicorn running on http://0.0.0.0:8088 (Press CTRL+C to quit)
+```
+
+**API端点**：
+- `GET /api/statistics` - 获取统计数据
+- `GET /api/technologies` - 获取技术列表
+- `GET /api/technologies/{id}` - 获取技术详情
+- `GET /api/traceability/{id}/field/{field}` - 字段溯源
+- `GET /api/categories` - 获取分类列表
+- `GET /api/export` - 导出数据
+
+##### **步骤2：启动前端界面**
+
+前端使用 Vue3 + Vite 构建
+
+```bash
+# 启动Vite开发服务器（默认端口3000）
+npm run dev
+```
+
+**服务启动后**：
+```
+VITE v6.3.6  ready in 475 ms
+➜  Local:   http://localhost:3000/
+```
+
+---
+
+#### **访问系统** 🌐
+
+浏览器打开以下地址：
+
+- **Vue3前端界面**: http://localhost:3000 ⭐ 推荐
+- **后端API文档**: http://localhost:8088/docs
+
+---
+
+### **一键启动脚本** ⚡
+
+如果嫌麻烦，使用一键启动：
+
+```bash
+./start.sh
+```
+
+该脚本会自动：
+1. 启动后端API服务（后台运行）
+2. 启动前端Vite服务（后台运行）
+3. 显示访问地址
+
+---
+
+### **环境准备**
+
+首次使用需要安装依赖：
 
 ```bash
 # 克隆项目
@@ -55,27 +259,6 @@ pip install -r requirements.txt -i https://pypi.tuna.tsinghua.edu.cn/simple
 # 安装前端依赖
 npm install
 ```
-
-### 一键启动
-
-```bash
-./start.sh
-```
-
-或手动启动：
-
-```bash
-# 1. 启动后端API
-PORT=8088 python src/api/visualization.py &
-
-# 2. 启动前端
-npm run dev
-```
-
-### 访问系统
-
-- **新版Vue界面**: http://localhost:3001/ (推荐)
-- **原版界面**: http://localhost:8088/
 
 ## 📊 可视化模块
 
@@ -251,26 +434,170 @@ server: {
 }
 ```
 
+## 🔄 数据流示意图
+
+完整的数据处理流程：
+
+```
+┌─────────────┐
+│   papers/   │  ← 放入PDF文献
+│   *.pdf     │
+└──────┬──────┘
+       │
+       │ python scripts/process_all.py
+       │ (LLM提取)
+       ▼
+┌─────────────────────┐
+│ co2_technologies.db │  ← 原始数据 (233条)
+│  (原始数据)         │
+└──────┬──────────────┘
+       │
+       │ python scripts/clean_data.py
+       │ (去重+标准化+合并)
+       ▼
+┌─────────────────────┐
+│ co2_technologies.db │  ← 清洗后数据 (120条)
+│  (清洗后)           │
+└──────┬──────────────┘
+       │
+       │ 后端API读取
+       │
+       ▼
+┌─────────────────────┐
+│  FastAPI Backend    │  ← python src/api/visualization.py
+│  localhost:8088     │     提供RESTful API
+└──────┬──────────────┘
+       │
+       │ HTTP请求
+       │
+       ▼
+┌─────────────────────┐
+│   Vue3 Frontend     │  ← npm run dev
+│   localhost:3000    │     可视化展示
+└─────────────────────┘
+```
+
 ## 🛠️ 常用命令
 
 ```bash
-# 启动系统
-./start.sh
+# ========== 启动系统 ==========
+./start.sh                              # 一键启动（推荐）
 
-# 数据清洗
-python scripts/clean_data.py
+# 或手动启动
+python src/api/visualization.py &      # 启动后端
+npm run dev                             # 启动前端
 
-# 批量提取
-python scripts/batch_extract.py
+# ========== 数据处理 ==========
+python scripts/process_all.py          # 批量提取PDF
+python scripts/clean_data.py           # 清洗数据
 
-# 查看日志
-tail -f /tmp/vite.log
-tail -f /tmp/api.log
+# ========== 查看日志 ==========
+tail -f logs/process_all.log            # 提取日志
+tail -f logs/data_cleaning.log          # 清洗日志
+tail -f /tmp/vite.log                   # 前端日志
+tail -f /tmp/api.log                    # 后端日志
 
-# 停止服务
-pkill -f 'python src/api/visualization.py'
-pkill -f 'vite'
+# ========== 停止服务 ==========
+pkill -f 'python src/api/visualization.py'  # 停止后端
+pkill -f 'vite'                             # 停止前端
+
+# ========== 数据库操作 ==========
+sqlite3 co2_technologies.db "SELECT COUNT(*) FROM technologies"  # 查看记录数
+sqlite3 co2_technologies.db ".schema technologies"               # 查看表结构
+
+# ========== 其他 ==========
+npm run build                           # 生产构建
+python scripts/batch_extract.py        # 批量提取（旧版）
 ```
+
+## ❓ 常见问题
+
+### Q1: 为什么需要后端API服务？
+
+**A**: 后端API服务（FastAPI）充当**数据库和前端之间的桥梁**：
+- 🔗 连接 SQLite 数据库，读取技术数据
+- 🌐 提供 RESTful API 接口供前端调用
+- 🔍 实现字段级溯源功能
+- 📊 处理数据统计和聚合
+- 🔒 保护数据库不被前端直接访问
+
+**类比**：就像餐厅的服务员，前端（顾客）不能直接去厨房（数据库）拿菜，必须通过服务员（后端API）点餐。
+
+---
+
+### Q2: 前端和后端必须同时启动吗？
+
+**A**: **是的**，两者缺一不可：
+
+| 服务 | 端口 | 作用 |
+|-----|------|------|
+| 后端API | 8088 | 提供数据接口 |
+| 前端界面 | 3000 | 展示可视化界面 |
+
+前端通过 Vite 代理（`vite.config.js`）将 `/api` 请求转发到后端 `http://localhost:8088`。
+
+---
+
+### Q3: 数据提取和清洗必须每次都运行吗？
+
+**A**: **不需要**。只在以下情况运行：
+
+| 场景 | 需要运行 |
+|-----|---------|
+| 📄 新增了PDF文件 | ✅ 运行 `process_all.py` |
+| 🧹 数据质量差（重复多） | ✅ 运行 `clean_data.py` |
+| 👀 只查看现有数据 | ❌ 直接启动前后端即可 |
+
+---
+
+### Q4: 如何验证系统是否正常运行？
+
+**A**: 检查以下几点：
+
+```bash
+# 1. 检查后端API是否启动
+curl http://localhost:8088/api/statistics
+
+# 2. 检查前端是否启动
+curl http://localhost:3000
+
+# 3. 检查数据库是否有数据
+sqlite3 co2_technologies.db "SELECT COUNT(*) FROM technologies"
+
+# 4. 查看进程
+ps aux | grep "visualization.py"
+ps aux | grep "vite"
+```
+
+---
+
+### Q5: 端口被占用怎么办？
+
+**A**: 修改端口配置：
+
+```bash
+# 修改后端端口（默认8088）
+PORT=9999 python src/api/visualization.py
+
+# 修改前端端口（编辑 vite.config.js）
+server: {
+  port: 4000  # 改为其他端口
+}
+```
+
+---
+
+### Q6: 清洗后数据减少很多，正常吗？
+
+**A**: **正常**。清洗的目的是提高数据质量：
+- 原始数据：233条（含大量重复）
+- 清洗后：120条（高质量记录）
+- 保留率：51.5%
+
+清洗会删除：
+- ✂️ 完全重复的记录
+- 🔗 合并同名技术的多个版本
+- 🗑️ 低质量或不完整的记录
 
 ## 🎯 使用建议
 
