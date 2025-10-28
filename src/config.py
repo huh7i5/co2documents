@@ -2,8 +2,9 @@
 配置管理模块
 使用Pydantic Settings管理环境变量和配置
 """
-import os
 from pathlib import Path
+from typing import Literal, Optional
+
 from pydantic import Field
 from pydantic_settings import BaseSettings
 
@@ -12,6 +13,9 @@ class Settings(BaseSettings):
     """应用配置"""
 
     # LLM配置
+    llm_mode: Literal["local", "api"] = Field(
+        default="local", description="LLM运行模式(local/api)"
+    )
     model_path: str = Field(
         default="/root/autodl-tmp/models/Qwen2.5-14B-Instruct",
         description="模型路径"
@@ -19,6 +23,24 @@ class Settings(BaseSettings):
     llm_port: int = Field(default=8000, description="LLM服务端口")
     temperature: float = Field(default=0.1, description="生成温度")
     max_tokens: int = Field(default=3000, description="最大生成token数")
+    llm_api_base: Optional[str] = Field(
+        default=None, description="外部LLM API Base URL"
+    )
+    llm_api_key: Optional[str] = Field(
+        default=None, description="外部LLM API访问密钥"
+    )
+    llm_api_model: Optional[str] = Field(
+        default=None, description="外部LLM API模型名称"
+    )
+    llm_api_endpoint: str = Field(
+        default="/v1/chat/completions", description="外部LLM API接口路径"
+    )
+    llm_api_timeout: int = Field(
+        default=120, description="外部LLM API请求超时时间（秒）"
+    )
+    llm_api_headers: Optional[str] = Field(
+        default=None, description="外部LLM API额外HTTP头(JSON字符串)"
+    )
 
     # Web配置
     web_port: int = Field(default=8080, description="Web服务端口")
