@@ -1,12 +1,18 @@
 """
 LLM服务模块
-使用vLLM加载和运行Qwen2.5-14B模型
+支持本地vLLM和外部API两种信息提取模式
 """
 from typing import Optional, List, Dict
 import json
 
-from vllm import LLM, SamplingParams
+import httpx
 from loguru import logger
+
+try:
+    from vllm import LLM, SamplingParams
+except ImportError:  # pragma: no cover - 在仅API模式下允许缺少vLLM依赖
+    LLM = None
+    SamplingParams = None
 
 from ..config import settings
 
@@ -16,6 +22,7 @@ class LLMService:
 
     _instance = None
     _llm = None
+    _client: Optional[httpx.Client] = None
 
     def __new__(cls):
         """单例模式"""
@@ -25,11 +32,21 @@ class LLMService:
 
     def __init__(self):
         """初始化LLM服务"""
-        if self._llm is None:
-            self._initialize_model()
+        self.mode = settings.llm_mode.lower()
+
+        if self.mode == "local":
+            if self._llm is None:
+                self._initialize_model()
+        elif self.mode == "api":
+            if self._client is None:
+                self._initialize_client()
+        else:
+            raise ValueError(f"不支持的LLM模式: {settings.llm_mode}")
 
     def _initialize_model(self):
         """初始化模型"""
+        if LLM is None or SamplingParams is None:
+            raise ImportError("vLLM未安装，无法使用本地模式。请切换到API模式或安装vLLM。")
         try:
             logger.info(f"正在加载模型: {settings.model_path}")
 
@@ -47,6 +64,37 @@ class LLMService:
         except Exception as e:
             logger.error(f"模型加载失败: {e}")
             raise
+
+    def _initialize_client(self) -> None:
+        """初始化外部API客户端"""
+        if not settings.llm_api_base:
+            raise ValueError("llm_api_base 未配置，无法使用API模式")
+        if not settings.llm_api_model:
+            raise ValueError("llm_api_model 未配置，无法使用API模式")
+
+        base_url = settings.llm_api_base.rstrip("/")
+        headers = {"Content-Type": "application/json"}
+
+        if settings.llm_api_key:
+            headers["Authorization"] = f"Bearer {settings.llm_api_key}"
+
+        if settings.llm_api_headers:
+            try:
+                extra_headers = json.loads(settings.llm_api_headers)
+                if isinstance(extra_headers, dict):
+                    headers.update({str(k): str(v) for k, v in extra_headers.items()})
+                else:
+                    logger.warning("llm_api_headers 不是JSON对象，已忽略")
+            except json.JSONDecodeError:
+                logger.warning("llm_api_headers 解析失败，已忽略额外HTTP头")
+
+        timeout = httpx.Timeout(settings.llm_api_timeout)
+        self._client = httpx.Client(
+            base_url=base_url,
+            headers=headers,
+            timeout=timeout,
+        )
+        logger.info("外部LLM API客户端初始化完成")
 
     def generate(
         self,
@@ -71,6 +119,10 @@ class LLMService:
             # 使用配置或自定义参数
             temp = temperature if temperature is not None else settings.temperature
             max_tok = max_tokens if max_tokens is not None else settings.max_tokens
+
+            if self.mode == "api":
+                messages = [{"role": "user", "content": prompt}]
+                return self._generate_via_api(messages, temp, max_tok, stop)
 
             # 采样参数
             sampling_params = SamplingParams(
@@ -110,19 +162,78 @@ class LLMService:
             生成的文本
         """
         try:
+            temp = temperature if temperature is not None else settings.temperature
+            max_tok = max_tokens if max_tokens is not None else settings.max_tokens
+
+            if self.mode == "api":
+                return self._generate_via_api(messages, temp, max_tok)
+
             # 构建Qwen2.5的Chat Prompt
             prompt = self._format_chat_prompt(messages)
 
             # 调用生成
             return self.generate(
                 prompt=prompt,
-                temperature=temperature,
-                max_tokens=max_tokens,
+                temperature=temp,
+                max_tokens=max_tok,
             )
 
         except Exception as e:
             logger.error(f"Chat格式生成失败: {e}")
             raise
+
+    def _generate_via_api(
+        self,
+        messages: List[Dict[str, str]],
+        temperature: float,
+        max_tokens: int,
+        stop: Optional[List[str]] = None,
+    ) -> str:
+        """调用外部LLM API生成响应"""
+        if self._client is None:
+            raise RuntimeError("API客户端未初始化")
+
+        payload = {
+            "model": settings.llm_api_model,
+            "messages": messages,
+            "temperature": temperature,
+            "max_tokens": max_tokens,
+        }
+
+        if stop:
+            payload["stop"] = stop
+
+        try:
+            response = self._client.post(settings.llm_api_endpoint, json=payload)
+            response.raise_for_status()
+        except httpx.HTTPError as exc:
+            logger.error(f"LLM API请求失败: {exc}")
+            raise
+
+        data = response.json()
+
+        # 兼容OpenAI/兼容接口
+        choices = data.get("choices") if isinstance(data, dict) else None
+        if choices:
+            first_choice = choices[0] if choices else None
+            if not first_choice:
+                raise ValueError("LLM API响应中缺少choices")
+
+            message = first_choice.get("message") if isinstance(first_choice, dict) else None
+            if message and isinstance(message, dict):
+                content = message.get("content")
+                if content is not None:
+                    logger.info(f"API生成完成: {len(content)}字符")
+                    return content
+
+            # 兼容文本补全格式
+            text = first_choice.get("text") if isinstance(first_choice, dict) else None
+            if text is not None:
+                logger.info(f"API生成完成: {len(text)}字符")
+                return text
+
+        logger.error(f"无法解析LLM API响应: {data}")
+        raise ValueError("LLM API响应格式不受支持")
 
     def _format_chat_prompt(self, messages: List[Dict[str, str]]) -> str:
         """
